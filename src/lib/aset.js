@@ -67,31 +67,59 @@ export function calculateSharedAreaAllocation(luasUsaha, luasNonUsaha, luasBersa
  */
 export function inspectAssetCompleteness(asset, components = []) {
   const missing = []
+  const addMissing = (label) => {
+    if (!missing.includes(label)) missing.push(label)
+  }
 
   if (!asset.nama_aset || !asset.nama_aset.trim()) {
-    missing.push('Nama aset')
+    addMissing('Nama aset')
   }
 
   // Cek komponen perolehan awal
   const mainComp = components.find(c => c.jenis_pekerjaan === 'bangunan_awal' || c.jenis_pekerjaan === 'perolehan_baru') || components[0]
 
   if (!mainComp) {
-    missing.push('Komponen perolehan awal')
+    addMissing('Komponen perolehan awal')
   } else {
     if (mainComp.biaya_perolehan === null || mainComp.biaya_perolehan === undefined) {
-      missing.push('Biaya perolehan')
+      addMissing('Biaya perolehan')
     }
     if (!mainComp.tanggal_siap_guna && !mainComp.tahun_perolehan) {
-      missing.push('Tanggal atau tahun perolehan')
+      addMissing('Tanggal atau tahun perolehan')
     }
     if (asset.kategori_aset === 'gedung' && mainComp.pola_penggunaan === 'campuran') {
       const area = calculateSharedAreaAllocation(mainComp.luas_khusus_usaha, mainComp.luas_nonusaha, mainComp.luas_bersama)
       if (!area.canCalculate) {
-        missing.push('Luas khusus kos/nonusaha')
+        addMissing('Luas khusus kos/nonusaha')
       }
     }
     if (mainComp.metode_penyusutan === 'garis_lurus' && !mainComp.masa_manfaat_bulan) {
-      missing.push('Masa manfaat penyusutan')
+      addMissing('Masa manfaat penyusutan')
+    }
+  }
+
+  // Selaraskan dengan validasi activate_asset untuk komponen non-tanah
+  if (asset.kategori_aset !== 'tanah' && components.length > 0) {
+    if (components.some(c => c.status_kapitalisasi === 'perlu_telaah')) {
+      addMissing('Keputusan kapitalisasi (masih perlu telaah)')
+    }
+    for (const c of components) {
+      if (c.status_kapitalisasi !== 'kapitalisasi') continue
+      if (c.biaya_perolehan === null || c.biaya_perolehan === undefined || Number(c.biaya_perolehan) < 0) {
+        addMissing('Biaya perolehan')
+      }
+      if (!c.tanggal_siap_guna) {
+        addMissing('Tanggal siap guna')
+      }
+      if (!c.masa_manfaat_bulan || Number(c.masa_manfaat_bulan) <= 0) {
+        addMissing('Masa manfaat penyusutan')
+      }
+      if (c.porsi_usaha_persen === null || c.porsi_usaha_persen === undefined || Number(c.porsi_usaha_persen) < 0 || Number(c.porsi_usaha_persen) > 100) {
+        addMissing('Porsi usaha (%)')
+      }
+      if (c.metode_penyusutan !== 'garis_lurus') {
+        addMissing('Metode penyusutan (garis lurus)')
+      }
     }
   }
 

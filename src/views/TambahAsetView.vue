@@ -69,8 +69,16 @@
       <!-- FORM BERTAHAP (GEDUNG & TANAH) -->
       <!-- ============================================================== -->
       <div v-else-if="formMode === 'wizard'" class="space-y-4">
+        <!-- Info Proteksi Aset Aktif -->
+        <div
+          v-if="isEditingActiveAsset"
+          class="bg-amber-50 border-2 border-amber-300 text-amber-900 rounded-2xl p-3.5 text-xs leading-relaxed"
+        >
+          <b>Mode Edit Identitas Aset Aktif:</b> Perubahan biaya, tanggal siap guna, porsi usaha, atau masa manfaat pada aset yang sudah aktif wajib dilakukan lewat tombol <b>Revisi Parameter</b> di halaman Detail Aset.
+        </div>
+
         <!-- Stepbar Progress -->
-        <div class="flex items-center gap-1.5 bg-white p-2.5 rounded-2xl border-2 border-border text-xs font-bold shadow-sm">
+        <div v-if="!isEditingActiveAsset" class="flex items-center gap-1.5 bg-white p-2.5 rounded-2xl border-2 border-border text-xs font-bold shadow-sm">
           <div
             v-for="(st, idx) in wizardSteps"
             :key="idx"
@@ -392,14 +400,17 @@
               type="button"
               @click="saveAsset"
               :disabled="isSubmitting"
-              class="px-4 py-3 rounded-xl border-2 border-navy text-navy font-extrabold text-sm hover:bg-navy/5 active:scale-95 transition disabled:opacity-50"
+              class="px-4 py-3 rounded-xl font-extrabold text-sm active:scale-95 transition disabled:opacity-50"
+              :class="isEditingActiveAsset
+                ? 'bg-navy text-white shadow hover:bg-navy-light'
+                : 'border-2 border-navy text-navy hover:bg-navy/5'"
             >
-              Simpan Draf
+              {{ isSubmitting ? 'Menyimpan...' : (isEditingActiveAsset ? 'Simpan Perubahan Identitas' : 'Simpan Draf') }}
             </button>
 
             <!-- Lanjut Langkah Berikutnya -->
             <button
-              v-if="currentStep < 3"
+              v-if="!isEditingActiveAsset && currentStep < 3"
               type="button"
               @click="nextStep"
               class="px-5 py-3 rounded-xl bg-navy text-white font-extrabold text-sm shadow hover:bg-navy-light active:scale-95 transition"
@@ -416,7 +427,14 @@
       <div v-else-if="formMode === 'simple'" class="bg-white rounded-2xl border-2 border-border p-5 shadow-sm space-y-4">
         <div class="flex items-center justify-between border-b border-border pb-3">
           <h2 class="text-base font-black text-navy">Formulir Barang Inventaris</h2>
-          <span class="text-xs font-bold text-text-muted">Ringkas</span>
+          <span class="text-xs font-bold text-text-muted">{{ isEditingActiveAsset ? 'Identitas Aset Aktif' : 'Ringkas' }}</span>
+        </div>
+
+        <div
+          v-if="isEditingActiveAsset"
+          class="bg-amber-50 border border-amber-300 text-amber-900 rounded-xl p-3 text-xs leading-relaxed"
+        >
+          <b>Mode Edit Identitas:</b> Parameter keuangan aset aktif (biaya, tanggal siap guna, masa manfaat, porsi usaha) wajib diubah lewat tombol <b>Revisi Parameter</b> di halaman Detail Aset.
         </div>
 
         <div>
@@ -485,6 +503,7 @@
           </div>
         </div>
 
+        <template v-if="!isEditingActiveAsset">
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="block text-xs font-bold text-text-secondary mb-1">Harga Beli / Biaya (Rp)</label>
@@ -508,13 +527,23 @@
 
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block text-xs font-bold text-text-secondary mb-1">Tanggal Siap Guna</label>
+            <div class="flex items-center justify-between gap-1 mb-1">
+              <label class="block text-xs font-bold text-text-secondary">Tanggal Siap Guna</label>
+              <button
+                v-if="componentForm.tanggal_perolehan"
+                type="button"
+                @click="componentForm.tanggal_siap_guna = componentForm.tanggal_perolehan"
+                class="text-[10px] font-bold text-navy hover:underline"
+              >
+                Sama dgn tgl beli
+              </button>
+            </div>
             <input
               v-model="componentForm.tanggal_siap_guna"
               type="date"
               class="w-full bg-white border-2 border-border rounded-xl px-3 py-2.5 text-sm font-semibold"
             />
-            <small class="text-[10px] text-text-muted mt-0.5 block">Tanggal mulai dipakai/dapat disusutkan.</small>
+            <small class="text-[10px] text-text-muted mt-0.5 block">Kosongkan bila belum diketahui (disimpan NULL).</small>
           </div>
           <div>
             <label class="block text-xs font-bold text-text-secondary mb-1">Masa Manfaat (Tahun)</label>
@@ -528,6 +557,7 @@
             <small class="text-[10px] text-text-muted mt-0.5 block">Estimasi umur ekonomis barang.</small>
           </div>
         </div>
+        </template>
 
         <div>
           <label class="block text-xs font-bold text-text-secondary mb-1">Catatan</label>
@@ -553,7 +583,7 @@
             :disabled="isSubmitting"
             class="px-6 py-3 rounded-xl bg-navy text-white font-extrabold text-sm shadow hover:bg-navy-light active:scale-95 transition disabled:opacity-50"
           >
-            {{ isSubmitting ? 'Menyimpan...' : 'Simpan Draf Aset' }}
+            {{ isSubmitting ? 'Menyimpan...' : (isEditingActiveAsset ? 'Simpan Perubahan Identitas' : 'Simpan Draf Aset') }}
           </button>
         </div>
       </div>
@@ -620,6 +650,8 @@ function selectFormType(type) {
     formMode.value = 'simple'
   }
 }
+
+const isEditingActiveAsset = computed(() => isEditMode.value && form.status_pencatatan && form.status_pencatatan !== 'draft')
 
 const availableRooms = computed(() => {
   if (!form.location_id) return roomsList.value
@@ -720,7 +752,7 @@ async function loadInitialData() {
       componentForm.tahun_perolehan = comp.tahun_perolehan
       componentForm.tanggal_perolehan = comp.tanggal_perolehan
       componentForm.tanggal_siap_guna = comp.tanggal_siap_guna
-      componentForm.masa_manfaat_tahun = comp.masa_manfaat_bulan ? Math.round(comp.masa_manfaat_bulan / 12) : 20
+      componentForm.masa_manfaat_tahun = comp.masa_manfaat_bulan ? Math.round(comp.masa_manfaat_bulan / 12) : null
       componentForm.nilai_sisa = comp.nilai_sisa || 0
       componentForm.pola_penggunaan = comp.pola_penggunaan || 'seluruhnya_usaha'
       componentForm.luas_khusus_usaha = comp.luas_khusus_usaha || 0
@@ -747,9 +779,11 @@ async function saveAsset() {
       room_id: form.room_id,
       kondisi_fisik: form.kondisi_fisik,
       status_penggunaan: form.status_penggunaan,
-      status_pencatatan: 'draft', // Selalu draft pada Fase 2
       catatan: form.catatan?.trim() || null,
       updated_at: new Date().toISOString(),
+    }
+    if (!isEditMode.value) {
+      assetPayload.status_pencatatan = 'draft'
     }
 
     let assetId = route.params.id
@@ -770,15 +804,21 @@ async function saveAsset() {
       assetId = newAsset.id
     }
 
-    // Upsert Main Component
+    // Untuk aset aktif, jangan sentuh parameter keuangan komponen dari form identitas
+    if (isEditingActiveAsset.value) {
+      router.push(`/aset/${assetId}`)
+      return
+    }
+
+    // Upsert Main Component (hanya untuk aset baru / draf)
     const compPayload = {
       asset_id: assetId,
       nama_komponen: form.kategori_aset === 'gedung' ? 'Bangunan Awal' : form.nama_aset,
       jenis_pekerjaan: form.kategori_aset === 'gedung' ? 'bangunan_awal' : 'perolehan_baru',
       biaya_perolehan: componentForm.biaya_perolehan !== null && componentForm.biaya_perolehan !== '' ? componentForm.biaya_perolehan : null,
-      tahun_perolehan: componentForm.tahun_perolehan || (componentForm.tanggal_siap_guna ? new Date(componentForm.tanggal_siap_guna).getFullYear() : (componentForm.tanggal_perolehan ? new Date(componentForm.tanggal_perolehan).getFullYear() : null)),
+      tahun_perolehan: componentForm.tahun_perolehan || null,
       tanggal_perolehan: componentForm.tanggal_perolehan || null,
-      tanggal_siap_guna: componentForm.tanggal_siap_guna || componentForm.tanggal_perolehan || null,
+      tanggal_siap_guna: componentForm.tanggal_siap_guna || null,
       nilai_sisa: componentForm.nilai_sisa || 0,
       masa_manfaat_bulan: form.kategori_aset === 'tanah' ? null : (componentForm.masa_manfaat_tahun ? componentForm.masa_manfaat_tahun * 12 : null),
       metode_penyusutan: form.kategori_aset === 'tanah' ? 'tidak_disusutkan' : 'garis_lurus',
@@ -787,7 +827,6 @@ async function saveAsset() {
       luas_nonusaha: componentForm.luas_nonusaha || 0,
       luas_bersama: componentForm.luas_bersama || 0,
       porsi_usaha_persen: calculatedPorsiUsaha.value,
-      status_kapitalisasi: 'perlu_telaah',
       updated_at: new Date().toISOString(),
     }
 
@@ -800,15 +839,22 @@ async function saveAsset() {
         .maybeSingle()
 
       if (existingComp) {
-        await supabase
+        const { error: compUpdateErr } = await supabase
           .from('asset_components')
           .update(compPayload)
           .eq('id', existingComp.id)
+        if (compUpdateErr) throw compUpdateErr
       } else {
-        await supabase.from('asset_components').insert(compPayload)
+        const { error: compInsertErr } = await supabase
+          .from('asset_components')
+          .insert({ ...compPayload, status_kapitalisasi: 'perlu_telaah' })
+        if (compInsertErr) throw compInsertErr
       }
     } else {
-      await supabase.from('asset_components').insert(compPayload)
+      const { error: compInsertErr } = await supabase
+        .from('asset_components')
+        .insert({ ...compPayload, status_kapitalisasi: 'perlu_telaah' })
+      if (compInsertErr) throw compInsertErr
     }
 
     router.push(`/aset/${assetId}`)

@@ -53,6 +53,54 @@ test('inspectAssetCompleteness: mendeteksi data draf yang belum lengkap', () => 
   const res2 = inspectAssetCompleteness(completeAsset, completeComp)
   assert.equal(res2.isComplete, true)
   assert.equal(res2.missingFields.length, 0)
+
+  // Aset dengan status_kapitalisasi perlu_telaah harus terdeteksi belum lengkap sebelum aktivasi
+  const perluTelaahRes = inspectAssetCompleteness(
+    { nama_aset: 'Kasur Kamar 1', kategori_aset: 'fasilitas_kamar' },
+    [{
+      biaya_perolehan: 1500000,
+      tanggal_siap_guna: '2026-06-01',
+      pola_penggunaan: 'seluruhnya_usaha',
+      porsi_usaha_persen: 100,
+      metode_penyusutan: 'garis_lurus',
+      masa_manfaat_bulan: 48,
+      status_kapitalisasi: 'perlu_telaah',
+    }]
+  )
+  assert.equal(perluTelaahRes.isComplete, false)
+  assert.ok(perluTelaahRes.missingFields.includes('Keputusan kapitalisasi (masih perlu telaah)'))
+
+  // Aset dengan status_kapitalisasi = kapitalisasi wajib memiliki tanggal_siap_guna dan porsi_usaha_persen
+  const kapIncompleteRes = inspectAssetCompleteness(
+    { nama_aset: 'Kasur Kamar 1', kategori_aset: 'fasilitas_kamar' },
+    [{
+      biaya_perolehan: 1500000,
+      tahun_perolehan: 2026,
+      tanggal_siap_guna: null,
+      porsi_usaha_persen: null,
+      metode_penyusutan: 'garis_lurus',
+      masa_manfaat_bulan: 48,
+      status_kapitalisasi: 'kapitalisasi',
+    }]
+  )
+  assert.equal(kapIncompleteRes.isComplete, false)
+  assert.ok(kapIncompleteRes.missingFields.includes('Tanggal siap guna'))
+  assert.ok(kapIncompleteRes.missingFields.includes('Porsi usaha (%)'))
+
+  // Aset kapitalisasi lengkap siap aktivasi
+  const kapCompleteRes = inspectAssetCompleteness(
+    { nama_aset: 'Kasur Kamar 1', kategori_aset: 'fasilitas_kamar' },
+    [{
+      biaya_perolehan: 1500000,
+      tanggal_siap_guna: '2026-06-01',
+      porsi_usaha_persen: 100,
+      metode_penyusutan: 'garis_lurus',
+      masa_manfaat_bulan: 48,
+      status_kapitalisasi: 'kapitalisasi',
+    }]
+  )
+  assert.equal(kapCompleteRes.isComplete, true)
+  assert.equal(kapCompleteRes.missingFields.length, 0)
 })
 
 test('Pemisahan Kategori Tanah vs Gedung & Barang', () => {

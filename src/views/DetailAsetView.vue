@@ -226,11 +226,24 @@
             :key="comp.id"
             class="p-3.5 rounded-xl border border-border bg-gray-50/70 space-y-2 text-xs"
           >
-            <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
               <strong class="font-extrabold text-navy text-sm">{{ comp.nama_komponen }}</strong>
-              <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-100 text-blue-900 capitalize">
-                {{ comp.jenis_pekerjaan.replace('_', ' ') }}
-              </span>
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span
+                  v-if="asset.kategori_aset !== 'tanah'"
+                  class="text-[10px] font-bold px-2 py-0.5 rounded"
+                  :class="comp.status_kapitalisasi === 'kapitalisasi'
+                    ? 'bg-emerald-100 text-emerald-800'
+                    : comp.status_kapitalisasi === 'beban_langsung'
+                      ? 'bg-gray-200 text-gray-800'
+                      : 'bg-amber-100 text-amber-900'"
+                >
+                  {{ comp.status_kapitalisasi === 'kapitalisasi' ? 'Kapitalisasi' : comp.status_kapitalisasi === 'beban_langsung' ? 'Beban Langsung' : 'Perlu Telaah' }}
+                </span>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-100 text-blue-900 capitalize">
+                  {{ comp.jenis_pekerjaan.replace('_', ' ') }}
+                </span>
+              </div>
             </div>
 
             <div class="grid grid-cols-2 gap-2 text-[11px] pt-1">
@@ -296,8 +309,17 @@
                 <span class="text-[10px] font-semibold text-text-muted">Komponen Non-Historis</span>
               </div>
 
-              <!-- Tombol Revisi Parameter (Owner/Admin) -->
-              <div v-if="canManageAssets && asset.status_pencatatan !== 'draft'">
+              <!-- Tombol Lengkapi/Edit (Draf) atau Revisi Parameter (Aktif) -->
+              <div v-if="canManageAssets && asset.status_pencatatan === 'draft'">
+                <button
+                  type="button"
+                  @click="openEditDraftCompModal(comp)"
+                  class="text-[10px] font-bold text-white bg-navy hover:bg-navy-dark px-2.5 py-1 rounded-lg shadow-xs transition"
+                >
+                  ✏️ Lengkapi / Edit
+                </button>
+              </div>
+              <div v-else-if="canManageAssets && asset.status_pencatatan !== 'draft'">
                 <button
                   type="button"
                   @click="openReviseModal(comp)"
@@ -323,7 +345,7 @@
               </span>
             </div>
             <p class="text-xs text-text-muted mt-0.5">
-              Pratinjau perhitungan beban penyusutan garis lurus bulanan dan tahunan secara interaktif.
+              Coba-coba hitungan penyusutan garis lurus secara interaktif (in-memory, tidak disimpan ke database). Untuk menyimpan parameter resmi komponen draf, gunakan tombol <b>Lengkapi / Edit</b> di atas.
             </p>
           </div>
         </div>
@@ -962,6 +984,210 @@
       </div>
     </main>
 
+    <!-- Modal Lengkapi / Edit Komponen Draf -->
+    <BaseModal v-if="showEditDraftCompModal && targetDraftComp" @click.self="showEditDraftCompModal = false">
+      <div class="bg-white rounded-3xl p-6 w-full max-w-md shadow-2xl border-2 border-border space-y-4 max-h-[90vh] overflow-y-auto">
+        <div class="flex items-center justify-between border-b border-border pb-3">
+          <h3 class="font-black text-base text-navy">Lengkapi / Edit Komponen Draf</h3>
+          <button type="button" @click="showEditDraftCompModal = false" class="text-text-muted font-bold text-lg">✕</button>
+        </div>
+
+        <div class="space-y-3 text-xs">
+          <div>
+            <label class="block font-bold text-text-secondary mb-1">Nama Komponen *</label>
+            <input
+              id="draft-comp-nama"
+              v-model="editDraftComp.nama_komponen"
+              type="text"
+              class="w-full border-2 border-border rounded-xl p-2 font-semibold"
+            />
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block font-bold text-text-secondary mb-1">Biaya Perolehan (Rp)</label>
+              <input
+                id="draft-comp-biaya"
+                v-model.number="editDraftComp.biaya_perolehan"
+                type="number"
+                min="0"
+                placeholder="Kosongkan jika belum tahu"
+                class="w-full border-2 border-border rounded-xl p-2 font-semibold"
+              />
+            </div>
+            <div>
+              <label class="block font-bold text-text-secondary mb-1">Nilai Sisa / Residu (Rp)</label>
+              <input
+                v-model.number="editDraftComp.nilai_sisa"
+                type="number"
+                min="0"
+                placeholder="0"
+                class="w-full border-2 border-border rounded-xl p-2 font-semibold"
+              />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <div class="flex items-center justify-between gap-1 mb-1">
+                <label class="block font-bold text-text-secondary">Tanggal Siap Guna</label>
+                <button
+                  v-if="targetDraftComp.tanggal_perolehan"
+                  type="button"
+                  @click="editDraftComp.tanggal_siap_guna = targetDraftComp.tanggal_perolehan"
+                  class="text-[10px] font-bold text-navy hover:underline"
+                >
+                  Sama dgn tgl beli
+                </button>
+              </div>
+              <input
+                id="draft-comp-tanggal"
+                v-model="editDraftComp.tanggal_siap_guna"
+                type="date"
+                class="w-full border-2 border-border rounded-xl p-2 font-semibold"
+              />
+            </div>
+            <div>
+              <label class="block font-bold text-text-secondary mb-1">Tahun Perolehan (Opsional)</label>
+              <input
+                v-model.number="editDraftComp.tahun_perolehan"
+                type="number"
+                min="1900"
+                max="2100"
+                placeholder="Contoh: 2024"
+                class="w-full border-2 border-border rounded-xl p-2 font-semibold"
+              />
+            </div>
+          </div>
+
+          <div v-if="asset?.kategori_aset !== 'tanah'" class="space-y-2 pt-1 border-t border-border/60">
+            <div>
+              <label class="block font-bold text-text-secondary mb-1">Masa Manfaat (Bulan)</label>
+              <input
+                id="draft-comp-masa"
+                v-model.number="editDraftComp.masa_manfaat_bulan"
+                type="number"
+                min="1"
+                placeholder="Contoh: 48 atau 60"
+                class="w-full border-2 border-border rounded-xl p-2 font-semibold"
+              />
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-1 mt-1.5">
+                <button
+                  v-for="preset in PRESET_UMUR_EKONOMIS"
+                  :key="'draft-preset-' + preset.bulan"
+                  type="button"
+                  @click="editDraftComp.masa_manfaat_bulan = preset.bulan"
+                  class="px-2 py-1 rounded-lg border text-[10px] font-bold text-center transition-all"
+                  :class="editDraftComp.masa_manfaat_bulan === preset.bulan
+                    ? 'bg-navy text-white border-navy'
+                    : 'bg-white text-navy border-border hover:bg-gray-50'"
+                >
+                  {{ preset.label }}
+                </button>
+              </div>
+            </div>
+
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between flex-wrap gap-1">
+                <label class="block font-bold text-text-secondary">Porsi Usaha (%)</label>
+                <div class="flex items-center gap-1 flex-wrap">
+                  <button
+                    type="button"
+                    @click="editDraftComp.porsi_usaha_persen = 100"
+                    class="px-2 py-0.5 rounded text-[10px] font-bold border transition-all"
+                    :class="editDraftComp.porsi_usaha_persen === 100 ? 'bg-navy text-white border-navy' : 'border-border bg-white text-navy hover:bg-gray-100'"
+                  >
+                    100%
+                  </button>
+                  <button
+                    type="button"
+                    @click="editDraftComp.porsi_usaha_persen = 50"
+                    class="px-2 py-0.5 rounded text-[10px] font-bold border transition-all"
+                    :class="editDraftComp.porsi_usaha_persen === 50 ? 'bg-navy text-white border-navy' : 'border-border bg-white text-navy hover:bg-gray-100'"
+                  >
+                    50%
+                  </button>
+                  <button
+                    type="button"
+                    @click="editDraftComp.porsi_usaha_persen = 0"
+                    class="px-2 py-0.5 rounded text-[10px] font-bold border transition-all"
+                    :class="editDraftComp.porsi_usaha_persen === 0 ? 'bg-navy text-white border-navy' : 'border-border bg-white text-navy hover:bg-gray-100'"
+                  >
+                    0%
+                  </button>
+                  <button
+                    type="button"
+                    @click="editDraftComp.porsi_usaha_persen = null"
+                    class="px-2 py-0.5 rounded text-[10px] font-bold border transition-all"
+                    :class="editDraftComp.porsi_usaha_persen === null ? 'border-amber-400 bg-amber-500 text-white' : 'border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100'"
+                  >
+                    Kosongkan
+                  </button>
+                </div>
+              </div>
+              <input
+                id="draft-comp-porsi"
+                v-model.number="editDraftComp.porsi_usaha_persen"
+                type="number"
+                min="0"
+                max="100"
+                placeholder="Belum ditentukan..."
+                class="w-full border-2 border-border rounded-xl p-2 font-semibold"
+              />
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block font-bold text-text-secondary mb-1">Metode Penyusutan</label>
+                <select
+                  v-model="editDraftComp.metode_penyusutan"
+                  class="w-full border-2 border-border rounded-xl p-2 font-semibold bg-white"
+                >
+                  <option value="garis_lurus">Garis Lurus</option>
+                  <option value="belum_ditentukan">Belum Ditentukan</option>
+                  <option value="tidak_disusutkan">Tidak Disusutkan</option>
+                </select>
+              </div>
+              <div>
+                <label class="block font-bold text-text-secondary mb-1">Keputusan Kapitalisasi</label>
+                <select
+                  id="draft-comp-kapitalisasi"
+                  v-model="editDraftComp.status_kapitalisasi"
+                  class="w-full border-2 border-border rounded-xl p-2 font-semibold bg-white"
+                >
+                  <option value="kapitalisasi">Kapitalisasi Aset</option>
+                  <option value="beban_langsung">Beban Langsung</option>
+                  <option value="perlu_telaah">Perlu Telaah</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div v-if="editDraftCompError" class="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold">
+          {{ editDraftCompError }}
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-3 border-t border-border">
+          <button
+            type="button"
+            @click="showEditDraftCompModal = false"
+            class="px-4 py-2.5 rounded-xl border border-border text-xs font-bold text-text-secondary"
+          >
+            Batal
+          </button>
+          <button
+            type="button"
+            @click="saveEditDraftComp"
+            :disabled="isSavingDraftComp"
+            class="px-5 py-2.5 rounded-xl bg-navy text-white text-xs font-bold shadow hover:bg-navy-dark active:scale-95 transition disabled:opacity-50"
+          >
+            {{ isSavingDraftComp ? 'Menyimpan...' : 'Simpan Komponen' }}
+          </button>
+        </div>
+      </div>
+    </BaseModal>
+
     <!-- Modal Tambah Komponen / Peningkatan Aset -->
     <BaseModal v-if="showAddComponentModal" @click.self="showAddComponentModal = false">
       <div class="bg-white rounded-3xl p-6 w-full max-w-md shadow-2xl border-2 border-border space-y-4 max-h-[90vh] overflow-y-auto">
@@ -1352,6 +1578,21 @@ const isSavingComp = ref(false)
 const errorMessage = ref('')
 const currentUserRole = ref(null)
 const showAddComponentModal = ref(false)
+const showEditDraftCompModal = ref(false)
+const targetDraftComp = ref(null)
+const isSavingDraftComp = ref(false)
+const editDraftCompError = ref('')
+const editDraftComp = reactive({
+  nama_komponen: '',
+  biaya_perolehan: null,
+  nilai_sisa: 0,
+  tanggal_siap_guna: '',
+  tahun_perolehan: null,
+  masa_manfaat_bulan: null,
+  porsi_usaha_persen: null,
+  metode_penyusutan: 'garis_lurus',
+  status_kapitalisasi: 'perlu_telaah',
+})
 
 const asset = ref(null)
 const componentsList = ref([])
@@ -1528,6 +1769,85 @@ function openAddComponentModal() {
   newComp.pola_penggunaan = 'seluruhnya_usaha'
   newComp.porsi_usaha_persen = 100
   showAddComponentModal.value = true
+}
+
+function openEditDraftCompModal(comp) {
+  targetDraftComp.value = comp
+  editDraftComp.nama_komponen = comp.nama_komponen || ''
+  editDraftComp.biaya_perolehan = comp.biaya_perolehan !== null && comp.biaya_perolehan !== undefined ? Number(comp.biaya_perolehan) : null
+  editDraftComp.nilai_sisa = comp.nilai_sisa !== null && comp.nilai_sisa !== undefined ? Number(comp.nilai_sisa) : 0
+  editDraftComp.tanggal_siap_guna = comp.tanggal_siap_guna || ''
+  editDraftComp.tahun_perolehan = comp.tahun_perolehan ? Number(comp.tahun_perolehan) : null
+  editDraftComp.masa_manfaat_bulan = comp.masa_manfaat_bulan ? Number(comp.masa_manfaat_bulan) : null
+  editDraftComp.porsi_usaha_persen = comp.porsi_usaha_persen !== null && comp.porsi_usaha_persen !== undefined ? Number(comp.porsi_usaha_persen) : null
+  editDraftComp.metode_penyusutan = comp.metode_penyusutan || (asset.value?.kategori_aset === 'tanah' ? 'tidak_disusutkan' : 'garis_lurus')
+  editDraftComp.status_kapitalisasi = comp.status_kapitalisasi || 'perlu_telaah'
+  editDraftCompError.value = ''
+  showEditDraftCompModal.value = true
+}
+
+async function saveEditDraftComp() {
+  if (!canManageAssets.value || !targetDraftComp.value) return
+  if (!editDraftComp.nama_komponen.trim()) {
+    editDraftCompError.value = 'Nama komponen wajib diisi.'
+    return
+  }
+
+  const biaya = editDraftComp.biaya_perolehan === '' || editDraftComp.biaya_perolehan === null ? null : Number(editDraftComp.biaya_perolehan)
+  const nilaiSisa = editDraftComp.nilai_sisa === '' || editDraftComp.nilai_sisa === null ? 0 : Number(editDraftComp.nilai_sisa)
+  const tahun = editDraftComp.tahun_perolehan === '' || editDraftComp.tahun_perolehan === null ? null : Number(editDraftComp.tahun_perolehan)
+  const masa = editDraftComp.masa_manfaat_bulan === '' || editDraftComp.masa_manfaat_bulan === null ? null : Number(editDraftComp.masa_manfaat_bulan)
+  const porsi = editDraftComp.porsi_usaha_persen === '' || editDraftComp.porsi_usaha_persen === null ? null : Number(editDraftComp.porsi_usaha_persen)
+
+  if (biaya !== null && (Number.isNaN(biaya) || biaya < 0)) {
+    editDraftCompError.value = 'Biaya perolehan tidak boleh negatif.'
+    return
+  }
+  if (Number.isNaN(nilaiSisa) || nilaiSisa < 0 || (biaya !== null && nilaiSisa > biaya)) {
+    editDraftCompError.value = 'Nilai sisa harus antara 0 dan biaya perolehan.'
+    return
+  }
+  if (masa !== null && (Number.isNaN(masa) || masa <= 0)) {
+    editDraftCompError.value = 'Masa manfaat harus lebih dari 0 bulan.'
+    return
+  }
+  if (porsi !== null && (Number.isNaN(porsi) || porsi < 0 || porsi > 100)) {
+    editDraftCompError.value = 'Porsi usaha harus antara 0 hingga 100%.'
+    return
+  }
+
+  isSavingDraftComp.value = true
+  editDraftCompError.value = ''
+  try {
+    const isTanah = asset.value?.kategori_aset === 'tanah'
+    const payload = {
+      nama_komponen: editDraftComp.nama_komponen.trim(),
+      biaya_perolehan: biaya,
+      nilai_sisa: nilaiSisa,
+      tanggal_siap_guna: editDraftComp.tanggal_siap_guna || null,
+      tahun_perolehan: tahun,
+      masa_manfaat_bulan: isTanah ? null : masa,
+      porsi_usaha_persen: isTanah ? null : porsi,
+      pola_penggunaan: porsi === 100 ? 'seluruhnya_usaha' : (porsi !== null ? 'campuran' : targetDraftComp.value.pola_penggunaan),
+      metode_penyusutan: isTanah ? 'tidak_disusutkan' : editDraftComp.metode_penyusutan,
+      status_kapitalisasi: isTanah ? targetDraftComp.value.status_kapitalisasi : editDraftComp.status_kapitalisasi,
+      updated_at: new Date().toISOString(),
+    }
+
+    const { error } = await supabase
+      .from('asset_components')
+      .update(payload)
+      .eq('id', targetDraftComp.value.id)
+    if (error) throw error
+
+    showEditDraftCompModal.value = false
+    successNotification.value = `Komponen "${payload.nama_komponen}" berhasil diperbarui.`
+    await loadAssetDetail()
+  } catch (err) {
+    editDraftCompError.value = formatBookkeepingError(err)
+  } finally {
+    isSavingDraftComp.value = false
+  }
 }
 
 async function loadAssetDetail() {
